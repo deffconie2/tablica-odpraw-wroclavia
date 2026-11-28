@@ -31,6 +31,11 @@ const BADGES=[
   {name:"W temacie",    key:"comments", goal:10, what:"komentarzy"},
 ];
 // each person's own progress: "Domykacz 2/5" or "✓ Domykacz", tooltip names the person
+// earned badges first, then by how close the person is (share of the goal); ties keep the list order
+function badgeOrder(x){
+  const r=b=>Math.min(1,(x[b.key]||0)/b.goal);
+  return BADGES.map((b,i)=>({b,i,r:r(b)})).sort((a,c)=>(c.r-a.r)||(a.i-c.i)).map(o=>o.b);
+}
 function badgeEl(b,x,p){
   const v=x[b.key]||0, got=v>=b.goal;
   const tip=p.name+": "+Math.min(v,b.goal)+" z "+b.goal+" "+b.what+(got?" · odznaka zdobyta":" · brakuje "+(b.goal-v));
@@ -181,7 +186,7 @@ function renderBoard(){
         av(p.id),
         h("div",{class:"nm"},p.name,h("small",null,lv.nextName?("Lv "+lv.n+" "+lv.name+" · "+lv.toNext+" pkt do: "+lv.nextName):("Lv "+lv.n+" "+lv.name+" · max"))),
         h("div",{class:"tot"},x.total+" pkt"),
-        h("div",{class:"badges"},BADGES.map(b=>badgeEl(b,x,p)))
+        h("div",{class:"badges"},badgeOrder(x).map(b=>badgeEl(b,x,p)))
       ));
     }
     d.append(h("p",{class:"legend"},
