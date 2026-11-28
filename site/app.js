@@ -169,7 +169,7 @@ function renderBoard(){
       // big number is the running total; the weekly gain (resets every Monday) sits beside the level bar
       h("span",{class:"score-l1"},h("span",null,p.name+(p.id===me?" · ty":"")),h("b",{title:"Punkty łącznie"},String(x.total)),
         (maxW>0&&leaders.length===1&&leaders[0].id===p.id)?h("span",{class:"tag",title:"Najwięcej punktów w tym tygodniu"},"MVP tyg."):null),
-      h("span",{class:"score-l2"},"Lv "+lv.n,h("span",{class:"meter",role:"img","aria-label":"Postęp do następnego poziomu: "+Math.round(lv.pct*100)+"%"},h("i",{style:"width:"+Math.round(lv.pct*100)+"%"})),"+"+x.week+" w tym tyg.")
+      h("span",{class:"score-l2"},"Lv "+lv.n,h("span",{class:"meter",role:"img","aria-label":"Postęp do następnego poziomu: "+Math.round(lv.pct*100)+"%"},h("i",{style:"width:"+Math.round(lv.pct*100)+"%"})),h("span",{title:"Punkty zdobyte w tym tygodniu (od poniedziałku)"},"+"+x.week+" tydz."))
     ));
   }
   const d=$("#details"); d.hidden=!showDetails; d.replaceChildren();

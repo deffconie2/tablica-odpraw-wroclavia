@@ -103,8 +103,8 @@ button,input,select{font-family:inherit}
 .report-btn:not([hidden])+.view-btn{margin-left:0}
 .view-btn svg{width:16px;height:16px}
 .view-btn+.me-btn{margin-left:0}
-.theme-btn{width:36px;height:36px;padding:0;gap:0;justify-content:center}
-.theme-btn svg{width:18px;height:18px}
+.me-btn.theme-btn{width:36px;height:36px;padding:0;gap:0;justify-content:center;margin-left:0}
+.theme-btn svg{width:18px;height:18px;display:block}
 .theme-btn+.me-btn{margin-left:0}
 .view-btn[aria-pressed="true"]{background:var(--hivis);color:var(--hivis-ink)}
 .present #scores,.present .rot,.present #details,.present .composer,.present .add-btn{display:none!important}
@@ -271,8 +271,15 @@ button,input,select{font-family:inherit}
 @media (min-width:761px) and (max-width:1700px){
   .report-btn,.view-btn{font-size:0;gap:0;padding:0;width:36px;height:36px;justify-content:center}
 }
-@media (min-width:761px) and (max-width:1450px){
+@media (min-width:761px) and (max-width:1600px){
   .rot-side{display:none}
+}
+@media (min-width:761px) and (max-width:1480px){
+  .score-l2 .meter{display:none}
+}
+@media (min-width:761px) and (max-width:1320px){
+  .score-l2{display:none}
+  .score .av{grid-row:auto}
 }
 
 @media (max-width:900px){
