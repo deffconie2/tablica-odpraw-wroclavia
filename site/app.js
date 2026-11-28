@@ -43,6 +43,8 @@ const ICON={
   pencil:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 19.5l1-4L16 5l3 3L8.5 18.5z M14 7l3 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>',
   trash:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V4.5h4V7M7 7l1 12.5h8L17 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>',
   doc:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 3.5h8l4 4v13h-12z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M14.5 3.5v4h4M9 12h6M9 15.5h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  sun:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  moon:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 14.5A7.5 7.5 0 0 1 9.5 4.5a7.5 7.5 0 1 0 10 10z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>',
   eye:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>',
   plus:'<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
 };
@@ -753,6 +755,15 @@ function renderView(){
   b.replaceChildren(ic("eye"),present?"Pokaż punkty":"Tylko zadania");
   b.title=present?"Wróć do pełnego widoku z punktami":"Schowaj punkty i odprawy, np. żeby pokazać zadania komuś spoza zespołu";
 }
+/* light/dark toggle: follows the system until clicked, then remembered in this browser */
+function isDark(){const t=document.documentElement.getAttribute("data-theme");if(t)return t==="dark";return !!(window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches);}
+function renderTheme(){
+  const b=$("#theme-btn"), dark=isDark(), label=dark?"Włącz tryb jasny":"Włącz tryb ciemny";
+  b.replaceChildren(ic(dark?"sun":"moon")); b.title=label; b.setAttribute("aria-label",label);
+}
+$("#theme-btn").addEventListener("click",()=>{const t=isDark()?"light":"dark";document.documentElement.setAttribute("data-theme",t);save("theme",t);renderTheme();});
+try{matchMedia("(prefers-color-scheme: dark)").addEventListener("change",renderTheme);}catch(e){}
+renderTheme();
 $("#view-btn").addEventListener("click",()=>{present=!present;save("present",present?"1":"0");if(present){showDetails=false;renderBoard();}renderView();});
 
 /* composer + filters */
