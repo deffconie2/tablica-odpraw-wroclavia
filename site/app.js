@@ -24,12 +24,18 @@ const DEFAULT_FIRM="atalian"; // new entries start assigned to Atalian; changed 
 const PTS={add:2,done:5,ontime:1,comment:1,odprawa:10,due:1};
 const LEVELS=[[0,"Stażysta"],[20,"Technik"],[50,"Starszy technik"],[90,"Brygadzista"],[140,"Kierownik zmiany"],[200,"Inżynier obiektu"],[280,"Dyrektor techniczny"]];
 const BADGES=[
-  {name:"Domykacz",     test:x=>x.doneWeek>=5,  hint:"5 zamkniętych zadań w tym tygodniu"},
-  {name:"Na czas",      test:x=>x.ontime>=3,    hint:"3 zadania zamknięte w terminie"},
-  {name:"Kronikarz",    test:x=>x.notes>=5,     hint:"5 notatek"},
-  {name:"Głos odprawy", test:x=>x.odprawy>=3,   hint:"3 odbyte odprawy"},
-  {name:"W temacie",    test:x=>x.comments>=10, hint:"10 komentarzy"},
+  {name:"Domykacz",     key:"doneWeek", goal:5,  what:"zamkniętych zadań w tym tygodniu"},
+  {name:"Na czas",      key:"ontime",   goal:3,  what:"zadań zamkniętych w terminie"},
+  {name:"Kronikarz",    key:"notes",    goal:5,  what:"notatek"},
+  {name:"Głos odprawy", key:"odprawy",  goal:3,  what:"odbytych odpraw"},
+  {name:"W temacie",    key:"comments", goal:10, what:"komentarzy"},
 ];
+// each person's own progress: "Domykacz 2/5" or "✓ Domykacz", tooltip names the person
+function badgeEl(b,x,p){
+  const v=x[b.key]||0, got=v>=b.goal;
+  const tip=p.name+": "+Math.min(v,b.goal)+" z "+b.goal+" "+b.what+(got?" · odznaka zdobyta":" · brakuje "+(b.goal-v));
+  return h("span",{class:"badge"+(got?" got":""),title:tip,"aria-label":tip},(got?"✓ ":"")+b.name+(got?"":" "+v+"/"+b.goal));
+}
 const ICON={
   check:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   chat:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>',
@@ -173,12 +179,12 @@ function renderBoard(){
         av(p.id),
         h("div",{class:"nm"},p.name,h("small",null,lv.nextName?("Lv "+lv.n+" "+lv.name+" · "+lv.toNext+" pkt do: "+lv.nextName):("Lv "+lv.n+" "+lv.name+" · max"))),
         h("div",{class:"tot"},x.total+" pkt"),
-        h("div",{class:"badges"},BADGES.map(b=>h("span",{class:"badge"+(b.test(x)?" got":""),title:b.hint},b.name)))
+        h("div",{class:"badges"},BADGES.map(b=>badgeEl(b,x,p)))
       ));
     }
     d.append(h("p",{class:"legend"},
       h("b",null,"Punkty: "),"odprawa +"+PTS.odprawa+" · zamknięte zadanie +"+PTS.done+" · w terminie +"+PTS.ontime+" bonusu · wpis +"+PTS.add+" · dodanie terminu +"+PTS.due+" · komentarz +"+PTS.comment+". "+TEAM.filter(p=>p.odprawaFactor!=null).map(p=>p.name+" za odprawę dostaje +"+odprawaPts(p.id)+". ").join(""),
-      "Punkty liczą się z wpisów, więc otwarcie zadania ponownie je odejmuje. Odznaki opisuje podpowiedź po najechaniu."));
+      "Punkty liczą się z wpisów, więc otwarcie zadania ponownie je odejmuje. Przy odznace widać postęp danej osoby (np. 2/5); zdobyte mają ✓ i żółtą ramkę."));
   }
 }
 function toggleDetails(){showDetails=!showDetails;renderBoard();}
@@ -742,7 +748,7 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape"&&document.body.class
 
 function renderView(){
   document.body.classList.toggle("present",present);
-  const rb=$("#report-btn"); rb.hidden=!canReport(); rb.replaceChildren(ic("doc"),"Raport");
+  const rb=$("#report-btn"); rb.hidden=!canReport(); rb.replaceChildren(ic("doc"),"Raport"); rb.title="Raport"; rb.setAttribute("aria-label","Raport");
   const b=$("#view-btn"); b.setAttribute("aria-pressed",String(present));
   b.replaceChildren(ic("eye"),present?"Pokaż punkty":"Tylko zadania");
   b.title=present?"Wróć do pełnego widoku z punktami":"Schowaj punkty i odprawy, np. żeby pokazać zadania komuś spoza zespołu";

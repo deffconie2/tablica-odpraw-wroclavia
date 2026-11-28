@@ -252,6 +252,25 @@ button,input,select{font-family:inherit}
 #toast .pts{color:var(--hivis)}
 #confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:35}
 
+/* desktop: whole team bar on ONE row — scores shrink/scroll, everything else keeps its size */
+@media (min-width:761px){
+  .top{flex-wrap:nowrap}
+  .brand{flex:none}
+  .brand p{display:none}
+  #scores{flex:1 1 auto;min-width:0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  #scores::-webkit-scrollbar{display:none}
+  .score{flex:none;min-width:0}
+  .rot,.report-btn,.view-btn,.me-btn{flex:none}
+  .rot{flex-wrap:nowrap}
+  .rot-side{white-space:nowrap}
+}
+@media (min-width:761px) and (max-width:1700px){
+  .report-btn,.view-btn{font-size:0;gap:0;padding:0;width:36px;height:36px;justify-content:center}
+}
+@media (min-width:761px) and (max-width:1450px){
+  .rot-side{display:none}
+}
+
 @media (max-width:900px){
   .rot-side{display:none}
   .search{margin-left:0}
