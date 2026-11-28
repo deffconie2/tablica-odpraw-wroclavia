@@ -39,7 +39,7 @@ function badgeOrder(x){
 function badgeEl(b,x,p){
   const v=x[b.key]||0, got=v>=b.goal;
   const tip=p.name+": "+Math.min(v,b.goal)+" z "+b.goal+" "+b.what+(got?" · odznaka zdobyta":" · brakuje "+(b.goal-v));
-  return h("span",{class:"badge"+(got?" got":""),title:tip,"aria-label":tip},(got?"✓ ":"")+b.name+(got?"":" "+v+"/"+b.goal));
+  return h("span",{class:"badge"+(got?" got":""),title:tip,"aria-label":tip},(got?"✓ ":"")+b.name);
 }
 const ICON={
   check:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -191,7 +191,7 @@ function renderBoard(){
     }
     d.append(h("p",{class:"legend"},
       h("b",null,"Punkty: "),"odprawa +"+PTS.odprawa+" · zamknięte zadanie +"+PTS.done+" · w terminie +"+PTS.ontime+" bonusu · wpis +"+PTS.add+" · dodanie terminu +"+PTS.due+" · komentarz +"+PTS.comment+". "+TEAM.filter(p=>p.odprawaFactor!=null).map(p=>p.name+" za odprawę dostaje +"+odprawaPts(p.id)+". ").join(""),
-      "Punkty liczą się z wpisów, więc otwarcie zadania ponownie je odejmuje. Przy odznace widać postęp danej osoby (np. 2/5); zdobyte mają ✓ i żółtą ramkę."));
+      "Punkty liczą się z wpisów, więc otwarcie zadania ponownie je odejmuje. Zdobyte odznaki mają ✓ i są pierwsze; postęp danej osoby (np. 2 z 5) widać po najechaniu na odznakę."));
   }
 }
 function toggleDetails(){showDetails=!showDetails;renderBoard();}
