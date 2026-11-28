@@ -276,11 +276,14 @@ function renderCols(){
   if(actId){const el=document.getElementById(actId); if(el){el.focus({preventScroll:true}); if(sel) try{el.setSelectionRange(sel[0],sel[1])}catch(e){}}}
 }
 
-// when a column overflows, hide comment previews from the bottom card up until the cards fit
+// titles show in full while the column has room; when it overflows, hide comment previews
+// from the bottom card up, and only then cut long titles to two lines, again from the bottom
 function fitPeeks(list){
-  const peeks=[...list.querySelectorAll(".cmt-peek")];
-  peeks.forEach(p=>p.hidden=false);
-  for(let i=peeks.length-1;i>=0&&list.scrollHeight>list.clientHeight;i--) peeks[i].hidden=true;
+  const peeks=[...list.querySelectorAll(".cmt-peek")], titles=[...list.querySelectorAll(".tx")];
+  peeks.forEach(p=>p.hidden=false); titles.forEach(t=>t.classList.add("full"));
+  const over=()=>list.scrollHeight>list.clientHeight;
+  for(let i=peeks.length-1;i>=0&&over();i--) peeks[i].hidden=true;
+  for(let i=titles.length-1;i>=0&&over();i--) titles[i].classList.remove("full");
 }
 let fitTimer=null;
 window.addEventListener("resize",()=>{clearTimeout(fitTimer);fitTimer=setTimeout(()=>document.querySelectorAll(".list").forEach(fitPeeks),150);});
