@@ -46,6 +46,8 @@ const ICON={
   chat:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>',
   cal:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5.5" width="16" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
   pencil:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 19.5l1-4L16 5l3 3L8.5 18.5z M14 7l3 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>',
+  up:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  down:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   trash:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V4.5h4V7M7 7l1 12.5h8L17 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>',
   doc:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 3.5h8l4 4v13h-12z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M14.5 3.5v4h4M9 12h6M9 15.5h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
   sun:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
@@ -119,7 +121,21 @@ function visible(t){
   if(q&&!String(t.text).toLowerCase().includes(q)) return false;
   return true;
 }
+// manual order: once someone reorders a column its open entries carry "pos" and keep that order;
+// entries without pos (new ones, or just moved in from another column) sit above them in the automatic order
+const isClosed=t=>t.kind==="task"&&!!t.done;
+const hasPos=t=>typeof t.pos==="number";
 function cmp(a,b){
+  const ac=isClosed(a), bc=isClosed(b);
+  if(ac!==bc) return ac?1:-1;
+  if(!ac){
+    const ap=hasPos(a), bp=hasPos(b);
+    if(ap!==bp) return ap?1:-1;
+    if(ap&&a.pos!==b.pos) return a.pos-b.pos;
+  }
+  return cmpAuto(a,b);
+}
+function cmpAuto(a,b){
   const ra=a.kind==="note"?1:a.done?2:0, rb=b.kind==="note"?1:b.done?2:0;
   if(ra!==rb) return ra-rb;
   const da=a.due||"9999-99-99", dB=b.due||"9999-99-99";
@@ -237,12 +253,15 @@ function buildCols(){
   const box=$("#cols"); box.replaceChildren();
   for(const s of SECTIONS){
     const list=h("div",{class:"list",id:"list-"+s.k,role:"list","aria-label":s.label});
-    list.addEventListener("dragover",e=>{ if(!dragId) return; e.preventDefault(); e.dataTransfer.dropEffect="move"; list.classList.add("drop"); });
-    list.addEventListener("dragleave",e=>{ if(!list.contains(e.relatedTarget)) list.classList.remove("drop"); });
+    list.addEventListener("dragover",e=>{ if(!dragId) return; e.preventDefault(); e.dataTransfer.dropEffect="move"; list.classList.add("drop"); markDrop(list,e.clientY); });
+    list.addEventListener("dragleave",e=>{ if(!list.contains(e.relatedTarget)){ list.classList.remove("drop"); clearDropMarks(); } });
     list.addEventListener("drop",e=>{
       e.preventDefault(); list.classList.remove("drop");
       const id=dragId||e.dataTransfer.getData("text/plain"); dragId=null;
-      const t=tasks.find(x=>x.id===id); if(t&&prioOf(t)!==s.k) setPrio(t,s.k);
+      const beforeId=dropBefore(list,e.clientY); clearDropMarks();
+      const t=tasks.find(x=>x.id===id); if(!t) return;
+      if(isClosed(t)){ if(prioOf(t)!==s.k) setPrio(t,s.k); return; }
+      if(beforeId!==t.id) placeTask(t,s.k,beforeId);
     });
     box.append(h("section",{class:"col",id:"col-"+s.k,style:"--tone:"+s.tone,"aria-labelledby":"h-"+s.k},
       h("div",{class:"col-head"},
@@ -344,6 +363,8 @@ function card(t,cs,sec){
         isTask?h("button",{class:"act"+(t.done?"":" primary"),type:"button",onclick:()=>toggleDone(t)},ic("check"),t.done?"Otwórz":"Zrobione"):null,
         h("button",{class:"act",type:"button","aria-expanded":String(openThreads.has(t.id)),onclick:()=>{toggle(openThreads,t.id);renderCols();focusLater("cm-"+t.id);}},ic("chat"),cs.length?"Komentarz · "+cs.length:"Komentarz"),
         editBtn(),
+        !isClosed(t)?h("button",{class:"act icon",type:"button","aria-label":"Przesuń w górę",title:"Przesuń w górę",onclick:()=>moveStep(t,-1),html:ICON.up}):null,
+        !isClosed(t)?h("button",{class:"act icon",type:"button","aria-label":"Przesuń w dół",title:"Przesuń w dół",onclick:()=>moveStep(t,1),html:ICON.down}):null,
         h("button",{class:"act",type:"button","aria-expanded":String(openDue.has(t.id)),onclick:()=>{toggle(openDue,t.id);renderCols();focusLater("due-"+t.id);}},ic("cal"),t.due?"Termin":"Dodaj termin"),
         confirmDel.has(t.id)
           ?h("button",{class:"act danger",type:"button",onclick:()=>removeItem(t)},"Na pewno usunąć?")
@@ -382,8 +403,20 @@ function card(t,cs,sec){
     dragId=t.id; try{e.dataTransfer.setData("text/plain",t.id);e.dataTransfer.effectAllowed="move";}catch(_){}
     el.classList.add("dragging");
   });
-  el.addEventListener("dragend",()=>{dragId=null;el.classList.remove("dragging");document.querySelectorAll(".list.drop").forEach(l=>l.classList.remove("drop"));});
+  el.addEventListener("dragend",()=>{dragId=null;el.classList.remove("dragging");clearDropMarks();document.querySelectorAll(".list.drop").forEach(l=>l.classList.remove("drop"));});
   return el;
+}
+// the open card the dragged one would land in front of (null = end of the column)
+function dropBefore(list,y){
+  for(const c of list.querySelectorAll(".card:not(.dragging):not(.done)")){const r=c.getBoundingClientRect(); if(y<r.top+r.height/2) return c.dataset.id;}
+  return null;
+}
+function clearDropMarks(){document.querySelectorAll(".drop-before,.drop-end").forEach(c=>c.classList.remove("drop-before","drop-end"));}
+function markDrop(list,y){
+  clearDropMarks();
+  const id=dropBefore(list,y);
+  if(id){const c=list.querySelector('.card[data-id="'+CSS.escape(id)+'"]'); if(c) c.classList.add("drop-before");}
+  else{const open=list.querySelectorAll(".card:not(.dragging):not(.done)"); if(open.length) open[open.length-1].classList.add("drop-end");}
 }
 function toggle(set,id){set.has(id)?set.delete(id):set.add(id);}
 function focusLater(id){requestAnimationFrame(()=>{const el=document.getElementById(id);if(el){el.focus();el.scrollIntoView({block:"nearest"});}});}
@@ -478,9 +511,36 @@ async function setPrio(t,p){
   if(isGuest()) return;
   if(needMe()||busy.has(t.id)||!SEC[p]) return;
   busy.add(t.id);
-  const ok=await write(()=>db.doc("tasks/"+t.id).update({prio:p}));
+  const ok=await write(()=>db.doc("tasks/"+t.id).update({prio:p,pos:null}));
   busy.delete(t.id);
   if(ok) toast("Przeniesione do: "+SEC[p].label);
+}
+// put t into column sk right before the entry beforeId (null = at the end); renumbers that column's open entries
+async function placeTask(t,sk,beforeId){
+  if(isGuest()||needMe()||busy.has(t.id)||!SEC[sk]) return false;
+  if(isClosed(t)&&prioOf(t)===sk) return false;
+  const list=tasks.filter(x=>x.id!==t.id&&!isClosed(x)&&prioOf(x)===sk).sort(cmp);
+  let i=beforeId?list.findIndex(x=>x.id===beforeId):-1; if(i<0) i=list.length;
+  list.splice(i,0,t);
+  const moving=prioOf(t)!==sk, patches=[];
+  list.forEach((x,k)=>{const pos=(k+1)*10; if(x.id===t.id&&moving) patches.push([x,{prio:sk,pos}]); else if(x.pos!==pos) patches.push([x,{pos}]);});
+  if(!patches.length) return true;
+  busy.add(t.id);
+  const ok=await write(()=>Promise.all(patches.map(([x,patch])=>db.doc("tasks/"+x.id).update(patch))));
+  busy.delete(t.id);
+  if(ok&&moving) toast("Przeniesione do: "+SEC[sk].label);
+  return ok;
+}
+// one step up/down among the entries currently shown in the column (respects the person/search filter)
+function moveStep(t,dir){
+  const sk=prioOf(t);
+  const shown=tasks.filter(x=>!isClosed(x)&&prioOf(x)===sk&&visible(x)).sort(cmp);
+  const i=shown.findIndex(x=>x.id===t.id), n=shown[i+dir];
+  if(i<0||!n){toast(dir<0?"To już pierwszy wpis w kolumnie":"To już ostatni wpis w kolumnie");return;}
+  if(dir<0) return placeTask(t,sk,n.id);
+  const full=tasks.filter(x=>x.id!==t.id&&!isClosed(x)&&prioOf(x)===sk).sort(cmp);
+  const j=full.findIndex(x=>x.id===n.id);
+  return placeTask(t,sk,full[j+1]?full[j+1].id:null);
 }
 async function toggleDone(t){
   if(isGuest()) return;
