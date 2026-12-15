@@ -22,7 +22,8 @@ const FIRMS=[{id:"atalian",name:"Atalian"},{id:"amlux",name:"Amlux"},{id:"impel"
 const F=Object.fromEntries(FIRMS.map(f=>[f.id,f]));
 const DEFAULT_FIRM="atalian"; // new entries start assigned to Atalian; changed by hand if needed
 const PTS={add:2,done:5,ontime:1,comment:1,odprawa:10,due:1};
-const LEVELS=[[0,"Stażysta"],[20,"Technik"],[50,"Starszy technik"],[90,"Brygadzista"],[140,"Kierownik zmiany"],[200,"Inżynier obiektu"],[280,"Dyrektor techniczny"]];
+// gaps 20,30,40,50 then from Lv 6 they grow faster: 80,100,130,170,220,280 (each step +20,+30,+40,+50,+60)
+const LEVELS=[[0,"Stażysta"],[20,"Technik"],[50,"Starszy technik"],[90,"Brygadzista"],[140,"Kierownik zmiany"],[220,"Inżynier obiektu"],[320,"Kierownik techniczny"],[450,"Dyrektor techniczny"],[620,"Dyrektor obiektu"],[840,"Ekspert URW"],[1120,"Legenda Wroclavii"]];
 const BADGES=[
   {name:"Domykacz",     key:"doneWeek", goal:5,  what:"zamkniętych zadań w tym tygodniu"},
   {name:"Na czas",      key:"ontime",   goal:3,  what:"zadań zamkniętych w terminie"},
