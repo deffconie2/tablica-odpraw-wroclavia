@@ -99,7 +99,7 @@ let unsubs=[];
 let resets={};
 let fbApi=null;
 let tasks=[], comments=[], odprawy=[];
-const loaded={tasks:false,comments:false};
+const loaded={tasks:false,comments:false,odprawy:false,points:false};
 // with Firebase the person comes from the signed-in account; the picker is only for demo mode
 let me=!CFG.firebase&&T[load("who")]?load("who"):null;
 let who=load("person"); if(who!=="all"&&!T[who]) who="all";
@@ -209,7 +209,130 @@ function renderBoard(){
       h("b",null,"Punkty: "),"odprawa +"+PTS.odprawa+" · zamknięte zadanie +"+PTS.done+" · w terminie +"+PTS.ontime+" bonusu · wpis +"+PTS.add+" · dodanie terminu +"+PTS.due+" · komentarz +"+PTS.comment+". "+TEAM.filter(p=>p.odprawaFactor!=null).map(p=>p.name+" za odprawę dostaje +"+odprawaPts(p.id)+". ").join(""),
       "Punkty liczą się z wpisów, więc otwarcie zadania ponownie je odejmuje. Zdobyte odznaki mają ✓ i są pierwsze; postęp danej osoby (np. 2 z 5) widać po najechaniu na odznakę."));
   }
+  renderGoal(); checkLevelUp();
 }
+
+/* daily goal (Duolingo-style): every working day the odprawa (10 pkt) plus 10 pkt from everything else;
+   the streak counts days in a row that hit both parts (weekends neither count against it nor break it) */
+const GOAL_ODP=10, GOAL_OTHER=10, GOAL_TOTAL=GOAL_ODP+GOAL_OTHER;
+const allLoaded=()=>connected&&loaded.tasks&&loaded.comments&&loaded.odprawy&&loaded.points;
+// the same rules as stats(), but as dated events of one person
+function pointEvents(pid){
+  const ev=[], add=(w,pts,at,k)=>{ if(w===pid&&at&&counts(w,at)) ev.push({pts,at,k}); };
+  const ids=new Set(tasks.map(t=>t.id));
+  for(const t of tasks){
+    add(t.by,PTS.add,t.createdAt,"add");
+    if(t.kind==="task"&&t.due) add(t.dueBy||t.by,PTS.due,t.dueAt||t.createdAt,"due");
+    if(t.kind==="task"&&t.done){ add(t.doneBy,PTS.done,t.doneAt,"done"); if(t.due&&t.doneAt<=endOfDay(t.due)) add(t.doneBy,PTS.ontime,t.doneAt,"ontime"); }
+  }
+  for(const c of comments) if(ids.has(c.taskId)) add(c.by,PTS.comment,c.at,"comment");
+  for(const o of odprawy) add(o.who,odprawaPts(o.who),o.at,"odprawa");
+  return ev;
+}
+function daily(pid){
+  const days={};
+  for(const e of pointEvents(pid)){ const k=ymd(new Date(e.at)), d=days[k]||(days[k]={odp:false,other:0}); if(e.k==="odprawa") d.odp=true; else d.other+=e.pts; }
+  const hit=d=>!!d&&d.odp&&d.other>=GOAL_OTHER;
+  const today=todayStr(), td=days[today]||{odp:false,other:0};
+  let streak=0; const c=new Date(); c.setHours(12,0,0,0);
+  for(let i=0;i<400;i++,c.setDate(c.getDate()-1)){
+    const wk=c.getDay()===0||c.getDay()===6;
+    if(hit(days[ymd(c)])) streak++; else if(i===0||wk) continue; else break;
+  }
+  // last 7 days for the dots in the goal sheet
+  const week=[]; const w=new Date(); w.setHours(12,0,0,0); w.setDate(w.getDate()-6);
+  for(let i=0;i<7;i++,w.setDate(w.getDate()+1)){ const k=ymd(w); week.push({k,label:w.toLocaleDateString("pl-PL",{weekday:"short"}).replace(".",""),hit:hit(days[k]),today:k===today,wk:w.getDay()===0||w.getDay()===6}); }
+  const other=Math.min(GOAL_OTHER,td.other);
+  return {odp:td.odp,other,otherRaw:td.other,done:hit(td),streak,week,pts:(td.odp?GOAL_ODP:0)+other};
+}
+const dni=n=>n===1?"dzień":"dni";
+function renderGoal(){
+  const g=$("#goal"); if(!g) return;
+  const show=!!me&&!isGuest()&&connected&&loaded.tasks;
+  g.hidden=!show; if(!show) return;
+  const d=daily(me);
+  g.classList.toggle("done",d.done);
+  g.replaceChildren(
+    h("span",{class:"goal-l"},d.done?"Cel dnia ✓":"Cel dnia"),
+    h("span",{class:"goal-bar","aria-hidden":"true"},
+      h("i",{class:"gseg g-odp"+(d.odp?" on":"")}),
+      h("i",{class:"gseg g-act"},h("b",{style:"width:"+Math.round(d.other/GOAL_OTHER*100)+"%"}))),
+    h("span",{class:"goal-n"},d.pts+"/"+GOAL_TOTAL),
+    h("span",{class:"goal-streak"+(d.streak?"":" zero")},"🔥 "+d.streak));
+  const lab="Cel dnia: "+d.pts+" z "+GOAL_TOTAL+" pkt. Odprawa "+(d.odp?"zaliczona":"jeszcze nie")+", pozostałe "+d.other+" z "+GOAL_OTHER+" pkt. Seria: "+d.streak+" "+dni(d.streak)+".";
+  g.title=lab; g.setAttribute("aria-label",lab);
+  if(d.done&&allLoaded()&&load("goalDay."+me)!==todayStr()){ save("goalDay."+me,todayStr()); setTimeout(()=>showGoal(true),700); }
+}
+function closeOverlay(id){ const o=$("#"+id); if(o) o.hidden=true; }
+function showGoal(celebrate){
+  if(!me||isGuest()) return;
+  const d=daily(me), box=$("#goal-sheet");
+  const row=(ok,title,sub,bar)=>h("div",{class:"quest"+(ok?" ok":"")},
+    h("span",{class:"quest-ic"},ok?"✓":""),
+    h("div",{class:"quest-tx"},h("b",null,title),h("small",null,sub),bar||null));
+  box.replaceChildren(
+    h("div",{class:"goal-top"+(celebrate?" win":"")},
+      h("div",{class:"goal-fire"+(d.streak?"":" zero")},"🔥",h("b",null,String(d.streak))),
+      h("h2",{id:"goal-t"},celebrate?"Cel dnia zaliczony!":"Cel dnia"),
+      h("p",null,celebrate?(d.streak>1?"Seria trwa już "+d.streak+" "+dni(d.streak)+" z rzędu. Tak trzymaj!":"Pierwszy dzień serii. Jutro zrób to samo, żeby ją podtrzymać."):
+        "Codziennie odprawa i 10 pkt za inne działania. Seria rośnie z każdym zaliczonym dniem roboczym.")),
+    h("div",{class:"goal-week"},d.week.map(x=>h("span",{class:"day"+(x.hit?" hit":"")+(x.today?" today":"")+(x.wk?" wk":""),title:x.k},h("i",null,x.hit?"✓":""),x.label))),
+    row(d.odp,"Odprawa odbyta","+"+odprawaPts(me)+" pkt · przycisk „Odprawa odbyta” na górze"),
+    row(d.other>=GOAL_OTHER,"10 pkt za inne działania",d.otherRaw+" / "+GOAL_OTHER+" pkt · wpis +"+PTS.add+", termin +"+PTS.due+", komentarz +"+PTS.comment+", zamknięte zadanie +"+PTS.done,
+      h("span",{class:"quest-bar"},h("i",{style:"width:"+Math.round(d.other/GOAL_OTHER*100)+"%"}))),
+    h("button",{class:"duo-btn",type:"button",onclick:()=>closeOverlay("goal-ov")},celebrate?"Super!":"Do roboty"));
+  $("#goal-ov").hidden=false;
+  if(celebrate) confetti();
+  requestAnimationFrame(()=>{const b=box.querySelector(".duo-btn"); if(b) b.focus();});
+}
+
+/* level-up screen: shown once per new level on this browser; the first visit only remembers the level */
+let lvlTimer=null;
+function checkLevelUp(){
+  if(!me||isGuest()||!allLoaded()) return;
+  clearTimeout(lvlTimer);
+  lvlTimer=setTimeout(()=>{
+    if(!me||isGuest()||!allLoaded()) return;
+    const s=stats(), lv=level(s[me].total), key="lvl."+me, seen=parseInt(load(key)||"",10);
+    if(isNaN(seen)||lv.n<seen){ save(key,String(lv.n)); return; }
+    if(lv.n>seen){ save(key,String(lv.n)); showLevelUp(me,s[me]); }
+  },800);
+}
+function showLevelUp(pid,x){
+  const lv=level(x.total), p=T[pid], d=daily(pid), box=$("#lvl-card");
+  box.replaceChildren(
+    h("div",{class:"lvl-kicker"},"AWANS!"),
+    h("div",{class:"lvl-badge",style:"--p:"+Math.round(lv.pct*100)},
+      h("span",{class:"lvl-rays","aria-hidden":"true"}),
+      h("span",{class:"lvl-ring","aria-hidden":"true"}),
+      h("span",{class:"lvl-core"},h("small",null,"POZIOM"),h("b",null,String(lv.n)))),
+    h("h2",{id:"lvl-t"},lv.name),
+    h("p",{class:"lvl-sub"},p.name+", "+(p.f?"weszłaś":"wszedłeś")+" na poziom "+lv.n+"."),
+    h("div",{class:"lvl-ladder"},LEVELS.map(([,name],i)=>h("span",{class:i+1<lv.n?"past":i+1===lv.n?"now":"next"},name))),
+    h("div",{class:"lvl-stats"},
+      h("span",null,h("b",null,String(x.total)),"pkt łącznie"),
+      h("span",null,h("b",null,"+"+x.week),"w tym tygodniu"),
+      h("span",null,h("b",null,"🔥 "+d.streak),"seria dni")),
+    h("p",{class:"lvl-next"},lv.nextName?("Następny: "+lv.nextName+" · brakuje "+lv.toNext+" pkt"):"To najwyższy poziom. Szacunek!"),
+    h("button",{class:"duo-btn",type:"button",onclick:()=>closeOverlay("lvl-ov")},"Dalej"));
+  $("#lvl-ov").hidden=false;
+  confetti(); setTimeout(confetti,650);
+  requestAnimationFrame(()=>{const b=box.querySelector(".duo-btn"); if(b) b.focus();});
+}
+for(const id of ["lvl-ov","goal-ov"]){
+  const o=$("#"+id);
+  o.addEventListener("click",e=>{ if(e.target===o) o.hidden=true; });
+  o.addEventListener("keydown",e=>{ if(e.key==="Escape") o.hidden=true; });
+}
+$("#goal").addEventListener("click",()=>showGoal(false));
+// preview for showing the screens: ?podglad=awans or ?podglad=cel
+(function(){
+  const m=/[?&]podglad=(awans|cel)/.exec(location.search); if(!m) return;
+  const go=()=>{ const pid=me&&T[me]&&!T[me].guest?me:"michal";
+    if(m[1]==="awans"){ const s=stats(); showLevelUp(pid,s[pid]); } else if(me&&!isGuest()) showGoal(true); };
+  setTimeout(go,2200);
+})();
+
 function toggleDetails(){showDetails=!showDetails;renderBoard();}
 
 /* odprawa box — always credits the person using this browser, once per day */
@@ -855,14 +978,14 @@ function start(store){
   unsubs=[
     db.collection("tasks").orderBy("createdAt").onSnapshot(s=>{tasks=s.docs.map(d=>Object.assign({id:d.id},d.data()));loaded.tasks=true;renderBoard();renderFilters();renderCols();},onErr),
     db.collection("comments").orderBy("at").onSnapshot(s=>{comments=s.docs.map(d=>Object.assign({id:d.id},d.data()));loaded.comments=true;renderBoard();renderCols();},onErr),
-    db.collection("odprawy").orderBy("at").onSnapshot(s=>{odprawy=s.docs.map(d=>Object.assign({id:d.id},d.data()));renderBoard();renderRotation();},onErr),
-    db.doc("meta/points").onSnapshot(s=>{resets=(s.exists&&s.data())||{};renderBoard();renderRotation();},onErr),
+    db.collection("odprawy").orderBy("at").onSnapshot(s=>{odprawy=s.docs.map(d=>Object.assign({id:d.id},d.data()));loaded.odprawy=true;renderBoard();renderRotation();},onErr),
+    db.doc("meta/points").onSnapshot(s=>{resets=(s.exists&&s.data())||{};loaded.points=true;renderBoard();renderRotation();},onErr),
   ];
 }
 function stop(){
   unsubs.forEach(u=>{try{u()}catch(e){}}); unsubs=[];
   db=null; connected=false;
-  tasks=[]; comments=[]; odprawy=[]; resets={}; loaded.tasks=loaded.comments=false;
+  tasks=[]; comments=[]; odprawy=[]; resets={}; loaded.tasks=loaded.comments=loaded.odprawy=loaded.points=false;
 }
 
 async function sha256(text){
