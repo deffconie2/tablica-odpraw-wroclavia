@@ -249,7 +249,7 @@ function daily(pid){
 const odpraw=n=>n===1?"odprawa":(n%10>=2&&n%10<=4&&(n%100<12||n%100>14))?"odprawy":"odpraw";
 function renderGoal(){
   const g=$("#goal"); if(!g) return;
-  const show=!!me&&!isGuest()&&connected&&loaded.tasks;
+  const show=!!me&&!isGuest()&&connected&&loaded.tasks&&odprawaToday(me); // only on the day of the person's own odprawa
   g.hidden=!show; if(!show) return;
   const d=daily(me);
   g.classList.toggle("done",d.done);
