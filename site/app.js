@@ -254,7 +254,7 @@ function renderGoal(){
   const appearing=show&&g.hidden;
   g.hidden=!show; if(!show) return;
   // shine when the chip shows up (right after clicking "Odprawa odbyta") so it gets noticed
-  if(appearing){ g.classList.remove("flash"); void g.offsetWidth; g.classList.add("flash"); clearTimeout(g._ft); g._ft=setTimeout(()=>g.classList.remove("flash"),3200); }
+  if(appearing){ g.classList.remove("flash"); void g.offsetWidth; g.classList.add("flash"); clearTimeout(g._ft); g._ft=setTimeout(()=>g.classList.remove("flash"),2300); }
   const d=daily(me);
   g.classList.toggle("done",d.done);
   g.replaceChildren(
