@@ -21,7 +21,10 @@ const SEC=Object.fromEntries(SECTIONS.map(s=>[s.k,s]));
 const FIRMS=[{id:"atalian",name:"Atalian"},{id:"amlux",name:"Amlux"},{id:"impel",name:"Impel"},{id:"urw",name:"URW"}];
 const F=Object.fromEntries(FIRMS.map(f=>[f.id,f]));
 const DEFAULT_FIRM="atalian"; // new entries start assigned to Atalian; changed by hand if needed
-const PTS={add:2,done:5,ontime:1,comment:1,odprawa:10,due:1};
+const PTS={add:5,done:5,ontime:1,comment:2,odprawa:10,due:1};
+// new task 5 pkt and comment 2 pkt count from 15.12.2026; older records keep the old 2 / 1 so nobody's history jumps
+const PTS_FROM=new Date(2026,11,15).getTime();
+const ptsAdd=at=>at>=PTS_FROM?PTS.add:2, ptsComment=at=>at>=PTS_FROM?PTS.comment:1;
 // gaps 20,30,40,50 then from Lv 6 they grow faster: 80,100,130,170,220,280 (each step +20,+30,+40,+50,+60)
 const LEVELS=[[0,"Stażysta"],[20,"Technik"],[50,"Starszy technik"],[90,"Brygadzista"],[140,"Kierownik zmiany"],[220,"Inżynier obiektu"],[320,"Kierownik techniczny"],[450,"Dyrektor techniczny"],[620,"Dyrektor obiektu"],[840,"Ekspert URW"],[1120,"Legenda Wroclavii"]];
 const BADGES=[
@@ -156,7 +159,7 @@ function stats(){
   const add=(w,pts,at)=>{if(!counts(w,at))return false;s[w].total+=pts;if(at>=ws)s[w].week+=pts;return true;};
   const ids=new Set(tasks.map(t=>t.id));
   for(const t of tasks){
-    if(add(t.by,PTS.add,t.createdAt)&&t.kind==="note") s[t.by].notes++;
+    if(add(t.by,ptsAdd(t.createdAt),t.createdAt)&&t.kind==="note") s[t.by].notes++;
     // +1 for giving a task a deadline; tasks from before dueBy existed credit their author
     if(t.kind==="task"&&t.due) add(t.dueBy||t.by,PTS.due,t.dueAt||t.createdAt);
     if(t.kind==="task"&&t.done&&add(t.doneBy,PTS.done,t.doneAt)){
@@ -164,7 +167,7 @@ function stats(){
       if(t.due&&t.doneAt<=endOfDay(t.due)){add(t.doneBy,PTS.ontime,t.doneAt);s[t.doneBy].ontime++;}
     }
   }
-  for(const c of comments){ if(ids.has(c.taskId)&&add(c.by,PTS.comment,c.at)) s[c.by].comments++; }
+  for(const c of comments){ if(ids.has(c.taskId)&&add(c.by,ptsComment(c.at),c.at)) s[c.by].comments++; }
   for(const o of odprawy){ if(add(o.who,odprawaPts(o.who),o.at)) s[o.who].odprawy++; }
   return s;
 }
@@ -207,8 +210,8 @@ function renderBoard(){
       ));
     }
     d.append(h("p",{class:"legend"},
-      h("b",null,"Punkty: "),"odprawa +"+PTS.odprawa+" · zamknięte zadanie +"+PTS.done+" · w terminie +"+PTS.ontime+" bonusu · wpis +"+PTS.add+" · dodanie terminu +"+PTS.due+" · komentarz +"+PTS.comment+". "+TEAM.filter(p=>p.odprawaFactor!=null).map(p=>p.name+" za odprawę dostaje +"+odprawaPts(p.id)+". ").join(""),
-      "Punkty liczą się z wpisów, więc otwarcie zadania ponownie je odejmuje. Zdobyte odznaki mają ✓ i są pierwsze; postęp danej osoby (np. 2 z 5) widać po najechaniu na odznakę."));
+      h("b",null,"Punkty: "),"odprawa +"+PTS.odprawa+" · zamknięte zadanie +"+PTS.done+" · w terminie +"+PTS.ontime+" bonusu · nowe zadanie +"+PTS.add+" · dodanie terminu +"+PTS.due+" · komentarz +"+PTS.comment+". "+TEAM.filter(p=>p.odprawaFactor!=null).map(p=>p.name+" za odprawę dostaje +"+odprawaPts(p.id)+". ").join(""),
+      "Punkty liczą się na bieżąco z tablicy, więc ponowne otwarcie zadania je odejmuje."));
   }
   renderGoal(); checkLevelUp();
 }
@@ -222,11 +225,11 @@ function pointEvents(pid){
   const ev=[], add=(w,pts,at,k)=>{ if(w===pid&&at&&counts(w,at)) ev.push({pts,at,k}); };
   const ids=new Set(tasks.map(t=>t.id));
   for(const t of tasks){
-    add(t.by,PTS.add,t.createdAt,"add");
+    add(t.by,ptsAdd(t.createdAt),t.createdAt,"add");
     if(t.kind==="task"&&t.due) add(t.dueBy||t.by,PTS.due,t.dueAt||t.createdAt,"due");
     if(t.kind==="task"&&t.done){ add(t.doneBy,PTS.done,t.doneAt,"done"); if(t.due&&t.doneAt<=endOfDay(t.due)) add(t.doneBy,PTS.ontime,t.doneAt,"ontime"); }
   }
-  for(const c of comments) if(ids.has(c.taskId)) add(c.by,PTS.comment,c.at,"comment");
+  for(const c of comments) if(ids.has(c.taskId)) add(c.by,ptsComment(c.at),c.at,"comment");
   for(const o of odprawy) add(o.who,odprawaPts(o.who),o.at,"odprawa");
   return ev;
 }
@@ -284,7 +287,7 @@ function showGoal(celebrate){
     d.week.length?h("div",{class:"goal-week"},d.week.map(x=>h("span",{class:"day"+(x.hit?" hit":"")+(x.miss?" miss":"")+(x.today?" today":""),title:x.hit?"Cel zaliczony":x.miss?"Odprawa bez 10 pkt":"Dziś: jeszcze można"},h("i",null,x.hit?"✓":x.miss?"✕":""),x.label))):
       h("div",{class:"goal-week empty"},"Tu pojawią się Twoje ostatnie odprawy."),
     row(d.odp,"Odprawa odbyta","+"+odprawaPts(me)+" pkt · przycisk „Odprawa odbyta” na górze"),
-    row(d.other>=GOAL_OTHER,"10 pkt za inne działania",d.otherRaw+" / "+GOAL_OTHER+" pkt · wpis +"+PTS.add+", termin +"+PTS.due+", komentarz +"+PTS.comment+", zamknięte zadanie +"+PTS.done,
+    row(d.other>=GOAL_OTHER,"10 pkt za inne działania",d.otherRaw+" / "+GOAL_OTHER+" pkt · nowe zadanie +"+PTS.add+", termin +"+PTS.due+", komentarz +"+PTS.comment+", zamknięte zadanie +"+PTS.done,
       h("span",{class:"quest-bar"},h("i",{style:"width:"+Math.round(d.other/GOAL_OTHER*100)+"%"}))),
     h("button",{class:"duo-btn",type:"button",onclick:()=>closeOverlay("goal-ov")},celebrate?"Super!":"Do roboty"));
   $("#goal-ov").hidden=false;
