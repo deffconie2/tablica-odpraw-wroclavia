@@ -251,7 +251,10 @@ const odpraw=n=>n===1?"odprawa":(n%10>=2&&n%10<=4&&(n%100<12||n%100>14))?"odpraw
 function renderGoal(){
   const g=$("#goal"); if(!g) return;
   const show=!!me&&!isGuest()&&connected&&loaded.tasks&&odprawaToday(me); // only on the day of the person's own odprawa
+  const appearing=show&&g.hidden;
   g.hidden=!show; if(!show) return;
+  // shine when the chip shows up (right after clicking "Odprawa odbyta") so it gets noticed
+  if(appearing){ g.classList.remove("flash"); void g.offsetWidth; g.classList.add("flash"); clearTimeout(g._ft); g._ft=setTimeout(()=>g.classList.remove("flash"),3200); }
   const d=daily(me);
   g.classList.toggle("done",d.done);
   g.replaceChildren(
