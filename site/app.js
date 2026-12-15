@@ -234,18 +234,19 @@ function daily(pid){
   for(const e of pointEvents(pid)){ const k=ymd(new Date(e.at)), d=days[k]||(days[k]={odp:false,other:0}); if(e.k==="odprawa") d.odp=true; else d.other+=e.pts; }
   const hit=d=>!!d&&d.odp&&d.other>=GOAL_OTHER;
   const today=todayStr(), td=days[today]||{odp:false,other:0};
-  let streak=0; const c=new Date(); c.setHours(12,0,0,0);
-  for(let i=0;i<400;i++,c.setDate(c.getDate()-1)){
-    const wk=c.getDay()===0||c.getDay()===6;
-    if(hit(days[ymd(c)])) streak++; else if(i===0||wk) continue; else break;
-  }
-  // last 7 days for the dots in the goal sheet
-  const week=[]; const w=new Date(); w.setHours(12,0,0,0); w.setDate(w.getDate()-6);
-  for(let i=0;i<7;i++,w.setDate(w.getDate()+1)){ const k=ymd(w); week.push({k,label:w.toLocaleDateString("pl-PL",{weekday:"short"}).replace(".",""),hit:hit(days[k]),today:k===today,wk:w.getDay()===0||w.getDay()===6}); }
+  // the streak is counted in the person's own odprawy (people take turns, have leave, swap days):
+  // days without their odprawa neither count nor break it; an odprawa day without the 10 pkt breaks it;
+  // today's odprawa still short of 10 pkt is pending until the day ends
+  const odpDays=Object.keys(days).filter(k=>days[k].odp).sort().reverse();
+  let streak=0;
+  for(const k of odpDays){ if(hit(days[k])) streak++; else if(k===today) continue; else break; }
+  // the person's last 7 odprawy for the dots in the goal sheet
+  const week=odpDays.slice(0,7).reverse().map(k=>({k,label:k===today?"dziś":k.slice(8,10)+"."+k.slice(5,7),hit:hit(days[k]),today:k===today,miss:!hit(days[k])&&k!==today}));
   const other=Math.min(GOAL_OTHER,td.other);
   return {odp:td.odp,other,otherRaw:td.other,done:hit(td),streak,week,pts:(td.odp?GOAL_ODP:0)+other};
 }
-const dni=n=>n===1?"dzień":"dni";
+// Polish plural of "odprawa": 1 odprawa, 2–4 odprawy, 5+ odpraw (12–14 odpraw)
+const odpraw=n=>n===1?"odprawa":(n%10>=2&&n%10<=4&&(n%100<12||n%100>14))?"odprawy":"odpraw";
 function renderGoal(){
   const g=$("#goal"); if(!g) return;
   const show=!!me&&!isGuest()&&connected&&loaded.tasks;
@@ -259,7 +260,7 @@ function renderGoal(){
       h("i",{class:"gseg g-act"},h("b",{style:"width:"+Math.round(d.other/GOAL_OTHER*100)+"%"}))),
     h("span",{class:"goal-n"},d.pts+"/"+GOAL_TOTAL),
     h("span",{class:"goal-streak"+(d.streak?"":" zero")},"🔥 "+d.streak));
-  const lab="Cel dnia: "+d.pts+" z "+GOAL_TOTAL+" pkt. Odprawa "+(d.odp?"zaliczona":"jeszcze nie")+", pozostałe "+d.other+" z "+GOAL_OTHER+" pkt. Seria: "+d.streak+" "+dni(d.streak)+".";
+  const lab="Cel dnia: "+d.pts+" z "+GOAL_TOTAL+" pkt. Odprawa "+(d.odp?"zaliczona":"jeszcze nie")+", pozostałe "+d.other+" z "+GOAL_OTHER+" pkt. Seria: "+d.streak+" "+odpraw(d.streak)+" z celem.";
   g.title=lab; g.setAttribute("aria-label",lab);
   if(d.done&&allLoaded()&&load("goalDay."+me)!==todayStr()){ save("goalDay."+me,todayStr()); setTimeout(()=>showGoal(true),700); }
 }
@@ -274,9 +275,10 @@ function showGoal(celebrate){
     h("div",{class:"goal-top"+(celebrate?" win":"")},
       h("div",{class:"goal-fire"+(d.streak?"":" zero")},"🔥",h("b",null,String(d.streak))),
       h("h2",{id:"goal-t"},celebrate?"Cel dnia zaliczony!":"Cel dnia"),
-      h("p",null,celebrate?(d.streak>1?"Seria trwa już "+d.streak+" "+dni(d.streak)+" z rzędu. Tak trzymaj!":"Pierwszy dzień serii. Jutro zrób to samo, żeby ją podtrzymać."):
-        "Codziennie odprawa i 10 pkt za inne działania. Seria rośnie z każdym zaliczonym dniem roboczym.")),
-    h("div",{class:"goal-week"},d.week.map(x=>h("span",{class:"day"+(x.hit?" hit":"")+(x.today?" today":"")+(x.wk?" wk":""),title:x.k},h("i",null,x.hit?"✓":""),x.label))),
+      h("p",null,celebrate?(d.streak>1?"Seria: "+d.streak+" "+odpraw(d.streak)+" z rzędu z celem. Tak trzymaj!":"Pierwsza odprawa serii. Na następnej zrób to samo, żeby ją podtrzymać."):
+        "Na swojej odprawie kliknij „Odprawa odbyta” i zbierz tego dnia 10 pkt za inne działania. Każda taka odprawa wydłuża serię. Dni bez Twojej odprawy (zmiana, urlop) jej nie przerywają.")),
+    d.week.length?h("div",{class:"goal-week"},d.week.map(x=>h("span",{class:"day"+(x.hit?" hit":"")+(x.miss?" miss":"")+(x.today?" today":""),title:x.hit?"Cel zaliczony":x.miss?"Odprawa bez 10 pkt":"Dziś: jeszcze można"},h("i",null,x.hit?"✓":x.miss?"✕":""),x.label))):
+      h("div",{class:"goal-week empty"},"Tu pojawią się Twoje ostatnie odprawy."),
     row(d.odp,"Odprawa odbyta","+"+odprawaPts(me)+" pkt · przycisk „Odprawa odbyta” na górze"),
     row(d.other>=GOAL_OTHER,"10 pkt za inne działania",d.otherRaw+" / "+GOAL_OTHER+" pkt · wpis +"+PTS.add+", termin +"+PTS.due+", komentarz +"+PTS.comment+", zamknięte zadanie +"+PTS.done,
       h("span",{class:"quest-bar"},h("i",{style:"width:"+Math.round(d.other/GOAL_OTHER*100)+"%"}))),
@@ -312,7 +314,7 @@ function showLevelUp(pid,x){
     h("div",{class:"lvl-stats"},
       h("span",null,h("b",null,String(x.total)),"pkt łącznie"),
       h("span",null,h("b",null,"+"+x.week),"w tym tygodniu"),
-      h("span",null,h("b",null,"🔥 "+d.streak),"seria dni")),
+      h("span",null,h("b",null,"🔥 "+d.streak),"seria odpraw")),
     h("p",{class:"lvl-next"},lv.nextName?("Następny: "+lv.nextName+" · brakuje "+lv.toNext+" pkt"):"To najwyższy poziom. Szacunek!"),
     h("button",{class:"duo-btn",type:"button",onclick:()=>closeOverlay("lvl-ov")},"Dalej"));
   $("#lvl-ov").hidden=false;

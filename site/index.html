@@ -282,7 +282,8 @@ button,input,select{font-family:inherit}
 .goal-week .day{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;color:var(--muted);flex:1}
 .goal-week .day i{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:13px;background:var(--wall);color:var(--on-ok)}
 .goal-week .day.hit i{background:#ff9600;box-shadow:inset 0 -3px 0 rgba(0,0,0,.18)}
-.goal-week .day.wk i{opacity:.45}
+.goal-week .day.miss i{background:var(--danger)}
+.goal-week.empty{justify-content:center;font-size:12.5px;color:var(--muted);padding:12px}
 .goal-week .day.today{color:var(--fg);font-weight:700}
 .goal-week .day.today i{outline:2px solid #ff9600;outline-offset:2px}
 .quest{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:2px solid var(--line);border-radius:14px}
